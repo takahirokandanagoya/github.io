@@ -125,6 +125,44 @@
             font-weight: bold;
             color: #2c3e50;
         }
+
+        /* ===== ファイル選択（2ファイル対応） ===== */
+        .upload-row { display: flex; gap: 30px; flex-wrap: wrap; align-items: flex-start; }
+        .upload-item label { display: block; font-size: 14px; font-weight: bold; margin-bottom: 6px; color: #2c3e50; }
+        .upload-status { margin-top: 12px; font-size: 13px; color: #555; }
+        .upload-status .warn { color: #c0392b; font-weight: bold; }
+
+        /* ===== タブ ===== */
+        .tab-bar { display: flex; gap: 6px; border-bottom: 3px solid #34495e; margin-bottom: 20px; }
+        .tab-btn {
+            font-size: 16px; font-weight: bold; padding: 10px 24px; cursor: pointer;
+            border: 1px solid #cbd5e0; border-bottom: none; border-radius: 8px 8px 0 0;
+            background: #e2e8f0; color: #4a5568;
+        }
+        .tab-btn.active { background: #34495e; color: white; border-color: #34495e; }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        /* ===== 振り返りタブ ===== */
+        .period-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .period-box select { width: auto; margin-bottom: 0; }
+        .kpi-row { display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 20px; }
+        .kpi { background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); padding: 15px 20px; flex: 1; min-width: 150px; }
+        .kpi-label { font-size: 13px; color: #666; }
+        .kpi-value { font-size: 26px; font-weight: bold; color: #2c3e50; margin-top: 4px; white-space: nowrap; }
+        .kpi-sub { font-size: 12px; color: #888; margin-top: 2px; }
+        .card-full { margin-bottom: 20px; }
+        .card-half { flex: 1; min-width: 480px; }
+        .num { text-align: right !important; white-space: nowrap; }
+        .note { font-size: 12px; color: #666; font-weight: normal; margin-left: 10px; }
+        .chart-wrap { position: relative; width: 100%; }
+        .chart-wrap svg { display: block; width: 100%; height: auto; }
+        .chart-tooltip {
+            position: absolute; pointer-events: none; display: none;
+            background: #2c3e50; color: white; font-size: 12px; padding: 6px 10px;
+            border-radius: 4px; white-space: nowrap; z-index: 10;
+        }
+        .total-row td { background-color: #edf2f7; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -133,11 +171,28 @@
     
     <div class="upload-box">
         <h3>予約データのCSVファイルを選択してください</h3>
-        <input type="file" id="csvFile" accept=".csv">
+        <div class="upload-row">
+            <div class="upload-item">
+                <label for="csvFile">ファイル1</label>
+                <input type="file" id="csvFile" accept=".csv">
+            </div>
+            <div class="upload-item">
+                <label for="csvFile2">ファイル2（任意：1万件を超えて分割した場合）</label>
+                <input type="file" id="csvFile2" accept=".csv">
+            </div>
+        </div>
+        <div id="uploadStatus" class="upload-status"></div>
     </div>
 
     <div id="resultArea" style="display: none;">
-        
+
+        <div class="tab-bar">
+            <button type="button" class="tab-btn active" data-tab="tabFuture">📅 今後の予定（運営用）</button>
+            <button type="button" class="tab-btn" data-tab="tabPast">📈 過去の振り返り（売上・推移）</button>
+        </div>
+
+        <!-- ===================== 今後の予定タブ ===================== -->
+        <div id="tabFuture" class="tab-panel active">
         <div class="container">
             <div class="card card-left">
                 <h2>📅 今後の利用予定（今日以降） <span style="font-size: 12px; color:#666; font-weight:normal; margin-left:10px;">※イベント名で推移、(大/特大)クリックで車両詳細を表示</span></h2>
@@ -154,21 +209,7 @@
                     </thead>
                     <tbody></tbody>
                 </table>
-
-                <h2 class="past">⏳ 過去の利用履歴（昨日以前）</h2>
-                <table id="pastDateTable" class="table-left">
-                    <thead>
-                        <tr>
-                            <th>利用日</th>
-                            <th style="width: 50%;">イベント名</th>
-                            <th>確定</th>
-                            <th>承認待ち</th>
-                            <th>キャンセル</th>
-                            <th>合計(有効)</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
+                <p class="text-muted">※昨日以前の利用分は「過去の振り返り」タブに表示しています。</p>
             </div>
 
             <div class="card card-right">
@@ -250,7 +291,106 @@
                     </table>
                 </div>
 
-                <h2 style="color: #2b6cb0; border-left-color: #2b6cb0; margin-top: 30px;">👑 予約回数の多い顧客TOP10（全データ）</h2>
+            </div>
+        </div>
+        </div>
+        <!-- ===================== /今後の予定タブ ===================== -->
+
+        <!-- ===================== 過去の振り返りタブ ===================== -->
+        <div id="tabPast" class="tab-panel">
+
+            <div class="card card-full">
+                <div class="period-box">
+                    <strong>📆 集計期間（利用月）：</strong>
+                    <select id="pastFrom" class="inline-select"></select>
+                    <span>〜</span>
+                    <select id="pastTo" class="inline-select"></select>
+                    <button type="button" id="pastAllBtn" style="padding: 5px 12px; border-radius: 4px; border: 1px solid #ccc; background: #f8f9fa; cursor: pointer;">全期間</button>
+                </div>
+                <p class="text-muted" style="margin: 8px 0 0 0;">※利用日が昨日以前の予約が対象です。売上は「選択肢の合計料金」＋「決済金額」で、ステータスが「確定」の予約のみ集計しています。</p>
+                <p id="amountColWarning" class="warn" style="display:none; color:#c0392b; font-weight:bold; font-size:13px; margin: 8px 0 0 0;"></p>
+            </div>
+
+            <div class="kpi-row" id="kpiRow"></div>
+
+            <div class="card card-full">
+                <h2 style="margin-top: 0;">📊 月別の売上・件数</h2>
+                <div class="chart-wrap" id="monthlyChart"></div>
+                <div class="table-responsive">
+                    <table id="monthlyTable">
+                        <thead>
+                            <tr>
+                                <th>利用月</th>
+                                <th>イベント数</th>
+                                <th>確定</th>
+                                <th>キャンセル</th>
+                                <th>キャンセル率</th>
+                                <th>売上</th>
+                                <th>平均単価</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card card-full">
+                <h2 style="margin-top: 0;">🎫 イベント別の売上・台数 <span class="note">※イベント名で申込推移、(大/特大)クリックで車両詳細を表示</span></h2>
+                <div class="table-responsive">
+                    <table id="pastEventTable" class="table-left">
+                        <thead>
+                            <tr>
+                                <th>利用日</th>
+                                <th style="width: 40%;">イベント名</th>
+                                <th>確定</th>
+                                <th>承認待ち</th>
+                                <th>キャンセル</th>
+                                <th>キャンセル率</th>
+                                <th>売上</th>
+                                <th>平均単価</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="container">
+                <div class="card card-half">
+                    <h2 style="margin-top: 0;">🚗 車種区分別の内訳 <span class="note">※確定のみ</span></h2>
+                    <table id="pastSizeTable">
+                        <thead>
+                            <tr>
+                                <th style="text-align: left;">車サイズ区分</th>
+                                <th>台数</th>
+                                <th>構成比</th>
+                                <th>売上</th>
+                                <th>平均単価</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <div class="card card-half">
+                    <h2 style="margin-top: 0;">⏱ 申込時期の傾向 <span class="note">※利用日の何日前に予約が入ったか（確定のみ）</span></h2>
+                    <div class="chart-wrap" id="leadChart"></div>
+                    <table id="leadTable">
+                        <thead>
+                            <tr>
+                                <th style="text-align: left;">申込時期</th>
+                                <th>件数</th>
+                                <th>構成比</th>
+                                <th>累計構成比</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card card-full">
+                <h2 style="color: #2b6cb0; border-left-color: #2b6cb0; margin-top: 0;">👑 予約回数の多い顧客TOP10（全データ）</h2>
                 <div class="table-responsive">
                     <table id="topCustomersTable">
                         <thead>
@@ -264,9 +404,9 @@
                         <tbody></tbody>
                     </table>
                 </div>
-
             </div>
         </div>
+        <!-- ===================== /過去の振り返りタブ ===================== -->
 
         <!-- 申込推移モーダル -->
         <div id="timelineModal" class="modal-overlay" onclick="closeModal()">
@@ -346,6 +486,7 @@
         let globalIrregularData = []; 
         let globalCustomerStats = {}; 
         let currentLargeCarComboKey = null;
+        let globalRecords = [];   // 振り返り用：1予約＝1レコード
 
         // 車サイズ並び順定義
         const TARGET_SIZE_ORDER = ['軽', '小型', '2小', '3小', 'オレンジ', '青', '白', '大', '特大'];
@@ -374,16 +515,70 @@
                 .replace(/'/g, '&#039;');
         }
 
-        document.getElementById('csvFile').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (!file) return;
+        // ファイルを Shift_JIS で読み込む
+        function readFileAsText(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target.result);
+                reader.onerror = () => reject(reader.error);
+                reader.readAsText(file, 'Shift_JIS');
+            });
+        }
 
-            const reader = new FileReader();
-            reader.onload = function(event) {
-                const text = event.target.result;
-                processData(text);
-            };
-            reader.readAsText(file, 'Shift_JIS'); 
+        // ファイル1・ファイル2のどちらかが変更されたら、選択中のファイルをすべて読み込んで合算する
+        async function loadSelectedFiles() {
+            const files = ['csvFile', 'csvFile2']
+                .map(id => document.getElementById(id).files[0])
+                .filter(f => f);
+            const status = document.getElementById('uploadStatus');
+            if (files.length === 0) {
+                status.innerHTML = '';
+                return;
+            }
+
+            let headers = null;
+            let dataRows = [];
+            const messages = [];
+            let headerMismatch = false;
+
+            for (const file of files) {
+                const rows = parseCSV(await readFileAsText(file));
+                if (!rows || rows.length <= 1) {
+                    messages.push(`${escapeHtml(file.name)}：<span class="warn">データが空か、正しくないCSVです</span>`);
+                    continue;
+                }
+                if (headers === null) {
+                    headers = rows[0];
+                } else if (rows[0].join(',') !== headers.join(',')) {
+                    headerMismatch = true;
+                }
+                const body = rows.slice(1).filter(cols => cols && cols.length > 1 && cols[0]);
+                dataRows = dataRows.concat(body);
+                messages.push(`${escapeHtml(file.name)}：${body.length.toLocaleString()} 件`);
+            }
+
+            if (headers === null) {
+                status.innerHTML = messages.join('　／　');
+                return alert('データが空か、正しくないCSVです。');
+            }
+
+            let html = '読み込み済み：' + messages.join('　／　');
+            if (files.length > 1) html += `　→　<strong>合計 ${dataRows.length.toLocaleString()} 件</strong>`;
+            if (headerMismatch) html += '<br><span class="warn">⚠ 2つのファイルの見出し行（列の並び）が一致しません。同じ形式で出力したCSVか確認してください。</span>';
+            status.innerHTML = html;
+
+            processData([headers].concat(dataRows));
+        }
+
+        document.getElementById('csvFile').addEventListener('change', loadSelectedFiles);
+        document.getElementById('csvFile2').addEventListener('change', loadSelectedFiles);
+
+        // タブ切り替え
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+                document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === btn.dataset.tab));
+            });
         });
 
         // 利用日フィルターが変更された時の処理
@@ -468,10 +663,17 @@
             return result;
         }
 
-        function processData(csvText) {
-            const rows = parseCSV(csvText);
+        // 金額文字列（"1,500円" "¥1500" など）を数値に変換
+        function parseAmount(str) {
+            if (!str) return 0;
+            const n = parseFloat(String(str).replace(/[^\d.\-]/g, ''));
+            return isNaN(n) ? 0 : n;
+        }
+
+        function processData(rows) {
             if (!rows || rows.length <= 1) return alert('データが空か、正しくないCSVです。');
 
+            globalRecords = [];
             globalDailyStats = {};
             globalSizeStatsAll = {};
             globalSizeStatsByCombo = {};
@@ -493,6 +695,20 @@
             let emailColIdx = headers.findIndex(h => h && (h.includes('メール') || h.includes('mail') || h.includes('アドレス') || h.includes('Mail')));
             let tagColIdx = headers.findIndex(h => h && h.includes('管理用タグ'));
             if (tagColIdx === -1) tagColIdx = 3;
+
+            // 売上：「選択肢の合計料金」＋「決済金額」
+            const optionFeeColIdx = headers.findIndex(h => h && h.includes('選択肢の合計料金'));
+            const paymentColIdx = headers.findIndex(h => h && h.includes('決済金額'));
+            const missingCols = [];
+            if (optionFeeColIdx === -1) missingCols.push('選択肢の合計料金');
+            if (paymentColIdx === -1) missingCols.push('決済金額');
+            const amountWarning = document.getElementById('amountColWarning');
+            if (missingCols.length > 0) {
+                amountWarning.innerText = `⚠ CSVに「${missingCols.join('」「')}」の列が見つからないため、売上がその分少なく表示されています。`;
+                amountWarning.style.display = 'block';
+            } else {
+                amountWarning.style.display = 'none';
+            }
 
             for (let i = 1; i < rows.length; i++) {
                 const cols = rows[i];
@@ -575,6 +791,26 @@
                     globalDailyStats[comboKey].bookingTimeline[bookingDateVal].cancel++;
                     isCancelled = true;
                 }
+
+                // 振り返り用に1予約ずつ記録
+                let statusKey = 'other';
+                if (statusVal.includes('確定')) statusKey = 'kakutei';
+                else if (statusVal.includes('承認待')) statusKey = 'machi';
+                else if (statusVal.includes('キャンセル')) statusKey = 'cancel';
+                const amount = (optionFeeColIdx !== -1 ? parseAmount(cols[optionFeeColIdx]) : 0)
+                             + (paymentColIdx !== -1 ? parseAmount(cols[paymentColIdx]) : 0);
+                globalRecords.push({
+                    comboKey: comboKey,
+                    date: dateVal,
+                    month: dateVal.slice(0, 7),
+                    eventName: eventName,
+                    status: statusKey,
+                    size: sizeVal,
+                    amount: amount,
+                    bookingDate: bookingDateVal,
+                    email: (emailColIdx !== -1 && cols[emailColIdx]) ? cols[emailColIdx].trim() : '',
+                    name: nameVal
+                });
 
                 if (!isCancelled) {
                     const detailObj = {
@@ -675,8 +911,9 @@
                 renderIrregularTable('all'); 
             }
 
-            renderTopCustomersTable(globalCustomerStats); 
-            
+            renderTopCustomersTable(globalCustomerStats);
+            setupPastTab();
+
             document.getElementById('timelineModal').style.display = 'none'; 
             document.getElementById('largeCarModal').style.display = 'none';
             document.getElementById('sizeDetailsModal').style.display = 'none';
@@ -685,9 +922,7 @@
 
         function renderSplitDailyTables(dailyStats) {
             const futureTbody = document.getElementById('futureDateTable').getElementsByTagName('tbody')[0];
-            const pastTbody = document.getElementById('pastDateTable').getElementsByTagName('tbody')[0];
             futureTbody.innerHTML = '';
-            pastTbody.innerHTML = '';
 
             const now = new Date();
             const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -722,8 +957,6 @@
 
                 if (data.date >= todayStr) {
                     futureTbody.insertAdjacentHTML('beforeend', rowHtml);
-                } else {
-                    pastTbody.insertAdjacentHTML('afterbegin', rowHtml);
                 }
             });
         }
@@ -1135,6 +1368,348 @@
                     <td style="text-align: left; color: #666; font-size: 13px;">${escapeHtml(cust.email)}</td>
                     <td style="text-align: right; font-weight: bold; background-color: #fffaf0;">${cust.count} 回</td>
                 `;
+            });
+        }
+
+        // =====================================================
+        // 過去の振り返りタブ
+        // =====================================================
+        function getTodayStr() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+        function yen(n) { return '¥' + Math.round(n).toLocaleString(); }
+        function pct(num, den) { return den > 0 ? (num / den * 100).toFixed(1) + '%' : '-'; }
+
+        // from〜to の月を欠けなく列挙（"2026-01" 形式）
+        function listMonths(from, to) {
+            const result = [];
+            let [y, m] = from.split('-').map(Number);
+            const [ty, tm] = to.split('-').map(Number);
+            while (y < ty || (y === ty && m <= tm)) {
+                result.push(`${y}-${String(m).padStart(2, '0')}`);
+                m++;
+                if (m > 12) { m = 1; y++; }
+            }
+            return result;
+        }
+
+        function setupPastTab() {
+            const todayStr = getTodayStr();
+            const months = [...new Set(globalRecords.filter(r => r.date < todayStr).map(r => r.month))].sort();
+            const fromSel = document.getElementById('pastFrom');
+            const toSel = document.getElementById('pastTo');
+            fromSel.innerHTML = '';
+            toSel.innerHTML = '';
+            months.forEach(m => {
+                const label = m.replace('-', '年') + '月';
+                fromSel.insertAdjacentHTML('beforeend', `<option value="${m}">${label}</option>`);
+                toSel.insertAdjacentHTML('beforeend', `<option value="${m}">${label}</option>`);
+            });
+            if (months.length > 0) {
+                fromSel.value = months[0];
+                toSel.value = months[months.length - 1];
+            }
+            renderPastTab();
+        }
+
+        document.getElementById('pastFrom').addEventListener('change', renderPastTab);
+        document.getElementById('pastTo').addEventListener('change', renderPastTab);
+        document.getElementById('pastAllBtn').addEventListener('click', function() {
+            const fromSel = document.getElementById('pastFrom');
+            const toSel = document.getElementById('pastTo');
+            if (fromSel.options.length === 0) return;
+            fromSel.selectedIndex = 0;
+            toSel.selectedIndex = toSel.options.length - 1;
+            renderPastTab();
+        });
+
+        function renderPastTab() {
+            const todayStr = getTodayStr();
+            let from = document.getElementById('pastFrom').value;
+            let to = document.getElementById('pastTo').value;
+            if (from && to && from > to) [from, to] = [to, from];
+
+            const records = (from && to)
+                ? globalRecords.filter(r => r.date < todayStr && r.month >= from && r.month <= to)
+                : [];
+
+            renderKpis(records);
+            renderMonthly(records, from, to);
+            renderPastEvents(records);
+            renderPastSizes(records);
+            renderLeadTime(records);
+        }
+
+        function renderKpis(records) {
+            let sales = 0, kakutei = 0, cancel = 0, machi = 0;
+            const events = new Set();
+            records.forEach(r => {
+                events.add(r.comboKey);
+                if (r.status === 'kakutei') { kakutei++; sales += r.amount; }
+                else if (r.status === 'cancel') cancel++;
+                else if (r.status === 'machi') machi++;
+            });
+            const kpis = [
+                { label: '売上合計', value: yen(sales), sub: '確定分のみ' },
+                { label: '確定件数', value: kakutei.toLocaleString() + ' 件', sub: machi > 0 ? `ほか承認待ちのまま ${machi} 件` : '' },
+                { label: '平均単価', value: kakutei > 0 ? yen(sales / kakutei) : '-', sub: '売上 ÷ 確定件数' },
+                { label: 'キャンセル率', value: pct(cancel, kakutei + machi + cancel), sub: `キャンセル ${cancel.toLocaleString()} 件` },
+                { label: 'イベント数', value: events.size.toLocaleString(), sub: events.size > 0 ? `1イベント平均 ${yen(sales / events.size)}` : '' }
+            ];
+            document.getElementById('kpiRow').innerHTML = kpis.map(k => `
+                <div class="kpi">
+                    <div class="kpi-label">${k.label}</div>
+                    <div class="kpi-value">${k.value}</div>
+                    <div class="kpi-sub">${k.sub}</div>
+                </div>`).join('');
+        }
+
+        function renderMonthly(records, from, to) {
+            const tbody = document.getElementById('monthlyTable').getElementsByTagName('tbody')[0];
+            tbody.innerHTML = '';
+            const chart = document.getElementById('monthlyChart');
+            if (!from || !to) {
+                chart.innerHTML = '';
+                tbody.innerHTML = '<tr><td colspan="7" class="text-muted">過去の利用データがありません</td></tr>';
+                return;
+            }
+
+            const byMonth = {};
+            listMonths(from, to).forEach(m => byMonth[m] = { events: new Set(), kakutei: 0, machi: 0, cancel: 0, sales: 0 });
+            records.forEach(r => {
+                const s = byMonth[r.month];
+                if (!s) return;
+                s.events.add(r.comboKey);
+                if (r.status === 'kakutei') { s.kakutei++; s.sales += r.amount; }
+                else if (r.status === 'machi') s.machi++;
+                else if (r.status === 'cancel') s.cancel++;
+            });
+
+            const months = Object.keys(byMonth).sort();
+            const total = { events: 0, kakutei: 0, machi: 0, cancel: 0, sales: 0 };
+            months.forEach(m => {
+                const s = byMonth[m];
+                total.events += s.events.size; total.kakutei += s.kakutei; total.machi += s.machi;
+                total.cancel += s.cancel; total.sales += s.sales;
+                tbody.insertAdjacentHTML('beforeend', `
+                    <tr>
+                        <td style="font-weight:bold;">${m.replace('-', '年')}月</td>
+                        <td class="num">${s.events.size}</td>
+                        <td class="num"><span class="status-kakutei">${s.kakutei.toLocaleString()}</span></td>
+                        <td class="num"><span class="status-cancel">${s.cancel.toLocaleString()}</span></td>
+                        <td class="num">${pct(s.cancel, s.kakutei + s.machi + s.cancel)}</td>
+                        <td class="num" style="font-weight:bold;">${yen(s.sales)}</td>
+                        <td class="num">${s.kakutei > 0 ? yen(s.sales / s.kakutei) : '-'}</td>
+                    </tr>`);
+            });
+            tbody.insertAdjacentHTML('beforeend', `
+                <tr class="total-row">
+                    <td>合計</td>
+                    <td class="num">${total.events}</td>
+                    <td class="num">${total.kakutei.toLocaleString()}</td>
+                    <td class="num">${total.cancel.toLocaleString()}</td>
+                    <td class="num">${pct(total.cancel, total.kakutei + total.machi + total.cancel)}</td>
+                    <td class="num">${yen(total.sales)}</td>
+                    <td class="num">${total.kakutei > 0 ? yen(total.sales / total.kakutei) : '-'}</td>
+                </tr>`);
+
+            renderBarChart(chart, months.map(m => {
+                const s = byMonth[m];
+                const [y, mm] = m.split('-');
+                return {
+                    label: `${y.slice(2)}/${mm}`,
+                    value: s.sales,
+                    tooltip: `${y}年${mm}月　売上 ${yen(s.sales)}　確定 ${s.kakutei}件　イベント ${s.events.size}`
+                };
+            }), { axisFormat: v => v >= 10000 ? (v / 10000).toLocaleString() + '万' : v.toLocaleString(), title: '月別売上（円）' });
+        }
+
+        function renderPastEvents(records) {
+            const tbody = document.getElementById('pastEventTable').getElementsByTagName('tbody')[0];
+            tbody.innerHTML = '';
+            const byEvent = {};
+            records.forEach(r => {
+                if (!byEvent[r.comboKey]) byEvent[r.comboKey] = { date: r.date, eventName: r.eventName, kakutei: 0, machi: 0, cancel: 0, sales: 0 };
+                const s = byEvent[r.comboKey];
+                if (r.status === 'kakutei') { s.kakutei++; s.sales += r.amount; }
+                else if (r.status === 'machi') s.machi++;
+                else if (r.status === 'cancel') s.cancel++;
+            });
+            const keys = Object.keys(byEvent).sort().reverse();
+            if (keys.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="text-muted">該当するイベントがありません</td></tr>';
+                return;
+            }
+            keys.forEach(key => {
+                const s = byEvent[key];
+                const daily = globalDailyStats[key] || {};
+                const encodedKey = encodeURIComponent(key).replace(/'/g, "%27");
+                tbody.insertAdjacentHTML('beforeend', `
+                    <tr>
+                        <td style="white-space:nowrap;">${s.date}</td>
+                        <td>
+                            <span class="event-name" onclick="showEventTimeline('${encodedKey}')" title="クリックで申込推移を表示">${escapeHtml(s.eventName)}</span>
+                            <span class="size-badge" style="font-size: 12pt;" onclick="showLargeCarDetails('${encodedKey}')" title="クリックで予約詳細を表示">(大:${daily.daiKakutei || 0} 特大:${daily.tokudaiKakutei || 0})</span>
+                        </td>
+                        <td class="num"><span class="status-kakutei">${s.kakutei}</span></td>
+                        <td class="num"><span class="status-machi">${s.machi}</span></td>
+                        <td class="num"><span class="status-cancel">${s.cancel}</span></td>
+                        <td class="num">${pct(s.cancel, s.kakutei + s.machi + s.cancel)}</td>
+                        <td class="num" style="font-weight:bold;">${yen(s.sales)}</td>
+                        <td class="num">${s.kakutei > 0 ? yen(s.sales / s.kakutei) : '-'}</td>
+                    </tr>`);
+            });
+        }
+
+        function renderPastSizes(records) {
+            const tbody = document.getElementById('pastSizeTable').getElementsByTagName('tbody')[0];
+            tbody.innerHTML = '';
+            const bySize = {};
+            let totalCount = 0, totalSales = 0;
+            records.filter(r => r.status === 'kakutei').forEach(r => {
+                const size = r.size || '（未記入）';
+                if (!bySize[size]) bySize[size] = { count: 0, sales: 0 };
+                bySize[size].count++;
+                bySize[size].sales += r.amount;
+                totalCount++;
+                totalSales += r.amount;
+            });
+            const sizes = TARGET_SIZE_ORDER.filter(s => bySize[s])
+                .concat(Object.keys(bySize).filter(s => !TARGET_SIZE_ORDER.includes(s)));
+            if (sizes.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-muted">該当する予約がありません</td></tr>';
+                return;
+            }
+            sizes.forEach(size => {
+                const s = bySize[size];
+                tbody.insertAdjacentHTML('beforeend', `
+                    <tr>
+                        <td style="text-align:left; font-weight:bold;">${escapeHtml(size)}</td>
+                        <td class="num">${s.count.toLocaleString()} 台</td>
+                        <td class="num">${pct(s.count, totalCount)}</td>
+                        <td class="num">${yen(s.sales)}</td>
+                        <td class="num">${yen(s.sales / s.count)}</td>
+                    </tr>`);
+            });
+            tbody.insertAdjacentHTML('beforeend', `
+                <tr class="total-row">
+                    <td style="text-align:left;">合計</td>
+                    <td class="num">${totalCount.toLocaleString()} 台</td>
+                    <td class="num">100%</td>
+                    <td class="num">${yen(totalSales)}</td>
+                    <td class="num">${totalCount > 0 ? yen(totalSales / totalCount) : '-'}</td>
+                </tr>`);
+        }
+
+        const LEAD_BUCKETS = [
+            { label: '当日', max: 0 },
+            { label: '1〜3日前', max: 3 },
+            { label: '4〜7日前', max: 7 },
+            { label: '8〜14日前', max: 14 },
+            { label: '15〜30日前', max: 30 },
+            { label: '31〜60日前', max: 60 },
+            { label: '61日以上前', max: Infinity }
+        ];
+
+        function renderLeadTime(records) {
+            const tbody = document.getElementById('leadTable').getElementsByTagName('tbody')[0];
+            tbody.innerHTML = '';
+            const counts = LEAD_BUCKETS.map(() => 0);
+            let unknown = 0;
+            records.filter(r => r.status === 'kakutei').forEach(r => {
+                if (r.bookingDate === '不明') { unknown++; return; }
+                const days = Math.round((Date.parse(r.date + 'T00:00:00Z') - Date.parse(r.bookingDate + 'T00:00:00Z')) / 86400000);
+                if (isNaN(days) || days < 0) { unknown++; return; }
+                const idx = LEAD_BUCKETS.findIndex(b => days <= b.max);
+                counts[idx]++;
+            });
+            const known = counts.reduce((a, b) => a + b, 0);
+            let cumulative = 0;
+            LEAD_BUCKETS.forEach((b, i) => {
+                cumulative += counts[i];
+                tbody.insertAdjacentHTML('beforeend', `
+                    <tr>
+                        <td style="text-align:left; font-weight:bold;">${b.label}</td>
+                        <td class="num">${counts[i].toLocaleString()} 件</td>
+                        <td class="num">${pct(counts[i], known)}</td>
+                        <td class="num">${pct(cumulative, known)}</td>
+                    </tr>`);
+            });
+            if (unknown > 0) {
+                tbody.insertAdjacentHTML('beforeend', `
+                    <tr>
+                        <td style="text-align:left; color:#888;">申込日不明</td>
+                        <td class="num" style="color:#888;">${unknown.toLocaleString()} 件</td>
+                        <td class="num" style="color:#888;">-</td>
+                        <td class="num" style="color:#888;">-</td>
+                    </tr>`);
+            }
+            renderBarChart(document.getElementById('leadChart'), LEAD_BUCKETS.map((b, i) => ({
+                label: b.label.replace('日前', '').replace('以上前', '+'),
+                value: counts[i],
+                tooltip: `${b.label}　${counts[i].toLocaleString()}件（${pct(counts[i], known)}）`
+            })), { axisFormat: v => v.toLocaleString(), title: '申込時期別の確定件数', width: 560, height: 240 });
+        }
+
+        // シンプルな縦棒グラフ（1系列）。ホバーで値を表示
+        function renderBarChart(container, items, opts) {
+            const W = opts.width || 900, H = opts.height || 260, ml = 64, mr = 12, mt = 16, mb = 36;
+            const pw = W - ml - mr, ph = H - mt - mb;
+            const maxVal = Math.max(0, ...items.map(d => d.value));
+
+            // きりのいい目盛りを計算
+            const rawStep = maxVal > 0 ? maxVal / 4 : 1;
+            const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+            const step = [1, 2, 2.5, 5, 10].map(x => x * mag).find(x => x >= rawStep);
+            const yMax = step * Math.ceil((maxVal || 1) / step);
+            const y = v => mt + ph - (v / yMax) * ph;
+
+            let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(opts.title || '')}">`;
+            for (let v = 0; v <= yMax + 1e-9; v += step) {
+                svg += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? '#a0aec0' : '#e2e8f0'}" stroke-width="1"/>`;
+                svg += `<text x="${ml - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="#666">${opts.axisFormat(v)}</text>`;
+            }
+            const band = pw / Math.max(items.length, 1);
+            const barW = Math.max(2, Math.min(band - 4, 48));
+            const labelEvery = Math.ceil(items.length / 14);
+            items.forEach((d, i) => {
+                const cx = ml + band * i + band / 2;
+                const x0 = cx - barW / 2;
+                const top = y(d.value);
+                const h = mt + ph - top;
+                if (h > 0) {
+                    const r = Math.min(4, barW / 2, h);
+                    const base = mt + ph;
+                    svg += `<path class="bar" data-i="${i}" fill="#2980b9" d="M${x0},${base} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x0 + barW - r} Q${x0 + barW},${top} ${x0 + barW},${top + r} V${base} Z"/>`;
+                }
+                if (i % labelEvery === 0) {
+                    svg += `<text x="${cx}" y="${H - mb + 18}" text-anchor="middle" font-size="12" fill="#666">${escapeHtml(d.label)}</text>`;
+                }
+                // ヒット領域（棒より広く、プロット全高）
+                svg += `<rect class="hit" data-i="${i}" x="${ml + band * i}" y="${mt}" width="${band}" height="${ph}" fill="transparent"/>`;
+            });
+            svg += '</svg>';
+            container.innerHTML = svg + '<div class="chart-tooltip"></div>';
+
+            const tip = container.querySelector('.chart-tooltip');
+            const svgEl = container.querySelector('svg');
+            svgEl.querySelectorAll('.hit').forEach(hit => {
+                const i = Number(hit.dataset.i);
+                hit.addEventListener('mousemove', e => {
+                    const rect = container.getBoundingClientRect();
+                    tip.textContent = items[i].tooltip;
+                    tip.style.display = 'block';
+                    let left = e.clientX - rect.left + 12;
+                    if (left + tip.offsetWidth > rect.width) left = e.clientX - rect.left - tip.offsetWidth - 12;
+                    tip.style.left = left + 'px';
+                    tip.style.top = (e.clientY - rect.top - 36) + 'px';
+                    svgEl.querySelectorAll('.bar').forEach(b => b.setAttribute('fill', b.dataset.i == i ? '#1a5276' : '#2980b9'));
+                });
+                hit.addEventListener('mouseleave', () => {
+                    tip.style.display = 'none';
+                    svgEl.querySelectorAll('.bar').forEach(b => b.setAttribute('fill', '#2980b9'));
+                });
             });
         }
     </script>
